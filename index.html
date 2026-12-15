@@ -1,0 +1,1879 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cyber Core Rescue - Misi Identifikasi Hardware</title>
+    <style>
+        /* ==========================================================================
+           1. RESET & VARIABEL DESAIN (OFFLINE SYSTEM FONTS & HIGH CONTRAST THEME)
+           ========================================================================== */
+        :root {
+            --bg-outer: #050811;
+            --bg-stage: #0b132b;
+            --bg-panel: #1c2541;
+            --bg-card: #243054;
+            --accent-cyan: #00f5d4;
+            --accent-blue: #3a86ff;
+            --accent-amber: #ffbe0b;
+            --accent-red: #ff0055;
+            --accent-green: #00e676;
+            --text-main: #ffffff;
+            --text-muted: #cbd5e1;
+            --border-color: #3a506b;
+            --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-outer);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* ==========================================================================
+           2. KONTAINER RASIO TETAP 16:9 & PENSKALAAN PROPORSIONAL (CQW / CQH)
+           ========================================================================== */
+        #viewport-wrapper {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.5vmin;
+        }
+
+        #game-stage {
+            position: relative;
+            aspect-ratio: 16 / 9;
+            width: min(100vw, calc(100vh * (16 / 9)));
+            height: min(100vh, calc(100vw * (9 / 16)));
+            background: radial-gradient(circle at 50% 30%, #162247 0%, #0b132b 75%, #070c1d 100%);
+            border: 0.3vmin solid var(--accent-cyan);
+            border-radius: 1.5vmin;
+            box-shadow: 0 0 4vmin rgba(0, 245, 212, 0.25);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            container-type: size;
+            /* Skala font dasar proporsional terhadap lebar stage 16:9 */
+            font-size: clamp(10px, 1.55cqw, 26px);
+        }
+
+        /* Pola Grid Latar Belakang Futuristik */
+        .bg-grid {
+            position: absolute;
+            inset: 0;
+            background-image: 
+                linear-gradient(to right, rgba(0, 245, 212, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(0, 245, 212, 0.05) 1px, transparent 1px);
+            background-size: 4cqw 4cqw;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ==========================================================================
+           3. TOP HUD (STATUS MISI, SKOR, INTEGRITAS & SUARA)
+           ========================================================================== */
+        #hud-bar {
+            position: relative;
+            z-index: 10;
+            height: 11%;
+            background: rgba(11, 19, 43, 0.92);
+            border-bottom: 0.25cqh solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 2.5cqw;
+            gap: 1.5cqw;
+        }
+
+        .hud-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.8cqw;
+            font-weight: 800;
+            font-size: 1.15em;
+            color: var(--accent-cyan);
+            letter-spacing: 0.04em;
+        }
+
+        /* Indikator Progres Pathway */
+        .pathway-tracker {
+            display: flex;
+            align-items: center;
+            gap: 0.8cqw;
+            background: var(--bg-panel);
+            padding: 0.6cqh 1.4cqw;
+            border-radius: 2cqw;
+            border: 1px solid var(--border-color);
+        }
+
+        .step-node {
+            display: flex;
+            align-items: center;
+            gap: 0.4cqw;
+            font-size: 0.82em;
+            font-weight: 700;
+            color: var(--text-muted);
+            padding: 0.4cqh 0.9cqw;
+            border-radius: 1.5cqw;
+            transition: all 0.25s ease;
+        }
+
+        .step-node.active {
+            background: var(--accent-blue);
+            color: #fff;
+            box-shadow: 0 0 1cqw rgba(58, 134, 255, 0.6);
+        }
+
+        .step-node.done {
+            background: rgba(0, 230, 118, 0.2);
+            color: var(--accent-green);
+            border: 1px solid var(--accent-green);
+        }
+
+        .step-line {
+            width: 1.5cqw;
+            height: 0.25cqh;
+            background: var(--border-color);
+        }
+
+        .hud-stats {
+            display: flex;
+            align-items: center;
+            gap: 1.2cqw;
+        }
+
+        .stat-pill {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            padding: 0.6cqh 1.2cqw;
+            border-radius: 1cqw;
+            font-weight: 700;
+            font-size: 0.95em;
+            display: flex;
+            align-items: center;
+            gap: 0.5cqw;
+        }
+
+        .stat-score { color: var(--accent-amber); }
+        .stat-health { color: var(--accent-green); }
+
+        .btn-icon {
+            background: var(--bg-panel);
+            border: 1px solid var(--accent-cyan);
+            color: var(--accent-cyan);
+            width: 3.4cqw;
+            height: 3.4cqw;
+            border-radius: 0.8cqw;
+            font-size: 1.1em;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.1s ease, background 0.2s;
+        }
+
+        .btn-icon:active {
+            transform: scale(0.93);
+        }
+
+        /* ==========================================================================
+           4. LAYAR UTAMA (SPA SCREENS)
+           ========================================================================== */
+        #screen-container {
+            position: relative;
+            z-index: 5;
+            flex: 1;
+            width: 100%;
+            height: 89%;
+            padding: 2cqh 2.5cqw;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .screen {
+            display: none;
+            width: 100%;
+            height: 100%;
+            flex-direction: column;
+            animation: fadeSlideIn 0.3s ease-out;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(1.2cqh); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 1.2cqw rgba(0, 245, 212, 0.35); }
+            50% { box-shadow: 0 0 2.5cqw rgba(0, 245, 212, 0.75); }
+        }
+
+        @keyframes shakeAnim {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-0.8cqw); }
+            75% { transform: translateX(0.8cqw); }
+        }
+
+        .shake {
+            animation: shakeAnim 0.3s ease-in-out;
+        }
+
+        /* ==========================================================================
+           5. TOMBOL & KOMPONEN UI RAMAH SENTUHAN (TOUCH-FRIENDLY)
+           ========================================================================== */
+        .btn-primary {
+            background: linear-gradient(135deg, #00f5d4 0%, #00bbf9 100%);
+            color: #050811;
+            font-weight: 800;
+            font-size: 1.1em;
+            padding: 1.5cqh 3cqw;
+            border: none;
+            border-radius: 1.2cqw;
+            cursor: pointer;
+            box-shadow: 0 0.5cqh 1.5cqw rgba(0, 245, 212, 0.4);
+            transition: transform 0.12s ease, filter 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.8cqw;
+            min-height: 6.5cqh;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.96);
+            filter: brightness(0.92);
+        }
+
+        .btn-secondary {
+            background: var(--bg-panel);
+            color: var(--text-main);
+            font-weight: 700;
+            font-size: 1em;
+            padding: 1.3cqh 2.4cqw;
+            border: 0.2cqw solid var(--accent-cyan);
+            border-radius: 1.2cqw;
+            cursor: pointer;
+            transition: transform 0.12s ease, background 0.15s;
+            min-height: 6cqh;
+        }
+
+        .btn-secondary:active {
+            transform: scale(0.96);
+            background: var(--bg-card);
+        }
+
+        /* ==========================================================================
+           6. LAYAR 1: HALAMAN PEMBUKA (INTRO SCREEN)
+           ========================================================================== */
+        .intro-layout {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 3cqw;
+            height: 100%;
+            align-items: center;
+        }
+
+        .badge-subject {
+            display: inline-block;
+            background: rgba(0, 245, 212, 0.15);
+            border: 1px solid var(--accent-cyan);
+            color: var(--accent-cyan);
+            font-weight: 700;
+            font-size: 0.85em;
+            padding: 0.6cqh 1.4cqw;
+            border-radius: 2cqw;
+            margin-bottom: 1.5cqh;
+        }
+
+        .hero-title {
+            font-size: 2.5em;
+            font-weight: 900;
+            line-height: 1.12;
+            margin-bottom: 1.5cqh;
+            background: linear-gradient(to right, #ffffff, #00f5d4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-desc {
+            font-size: 1.05em;
+            line-height: 1.5;
+            color: var(--text-muted);
+            margin-bottom: 2.5cqh;
+        }
+
+        .goal-box {
+            background: rgba(28, 37, 65, 0.85);
+            border-left: 0.5cqw solid var(--accent-amber);
+            padding: 1.5cqh 1.8cqw;
+            border-radius: 0.8cqw;
+            margin-bottom: 3cqh;
+            font-size: 0.92em;
+            line-height: 1.4;
+        }
+
+        .hero-visual {
+            background: var(--bg-panel);
+            border: 0.2cqw solid var(--border-color);
+            border-radius: 2cqw;
+            padding: 2.5cqw;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 85%;
+            animation: pulseGlow 3s infinite;
+        }
+
+        .hero-visual svg {
+            width: 85%;
+            height: auto;
+            max-height: 55cqh;
+        }
+
+        /* ==========================================================================
+           7. LAYAR 2: INSTRUKSI PERMAINAN
+           ========================================================================== */
+        .instruction-header {
+            text-align: center;
+            margin-bottom: 2cqh;
+        }
+
+        .instruction-header h2 {
+            font-size: 1.8em;
+            color: var(--accent-cyan);
+        }
+
+        .mission-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2cqw;
+            flex: 1;
+            margin-bottom: 2cqh;
+        }
+
+        .info-card {
+            background: var(--bg-panel);
+            border: 0.2cqw solid var(--border-color);
+            border-radius: 1.5cqw;
+            padding: 2cqh 1.8cqw;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .info-card-tag {
+            background: var(--accent-blue);
+            color: #fff;
+            font-weight: 800;
+            font-size: 0.8em;
+            padding: 0.4cqh 1cqw;
+            border-radius: 0.8cqw;
+            align-self: flex-start;
+            margin-bottom: 1cqh;
+        }
+
+        .info-card h3 {
+            font-size: 1.25em;
+            margin-bottom: 1cqh;
+            color: var(--accent-amber);
+        }
+
+        .info-card p {
+            font-size: 0.92em;
+            line-height: 1.45;
+            color: var(--text-muted);
+        }
+
+        .control-tip-bar {
+            background: rgba(0, 245, 212, 0.12);
+            border: 1px solid var(--accent-cyan);
+            border-radius: 1cqw;
+            padding: 1.2cqh 2cqw;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 2cqw;
+        }
+
+        /* ==========================================================================
+           8. HEADER MISI & UMPAN BALIK LANGSUNG (FEEDBACK BANNER)
+           ========================================================================== */
+        .mission-top-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 1cqw;
+            padding: 1cqh 1.8cqw;
+            margin-bottom: 1.5cqh;
+        }
+
+        .mission-title-group h2 {
+            font-size: 1.25em;
+            color: var(--accent-cyan);
+        }
+
+        .mission-title-group p {
+            font-size: 0.88em;
+            color: var(--text-muted);
+        }
+
+        .feedback-toast {
+            position: absolute;
+            bottom: 2cqh;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 50;
+            padding: 1.2cqh 2.5cqw;
+            border-radius: 1.2cqw;
+            font-weight: 800;
+            font-size: 1em;
+            display: none;
+            align-items: center;
+            gap: 1cqw;
+            box-shadow: 0 1cqh 3cqh rgba(0, 0, 0, 0.7);
+            max-width: 85%;
+            text-align: center;
+        }
+
+        .feedback-toast.success {
+            display: flex;
+            background: #064e3b;
+            border: 0.25cqw solid var(--accent-green);
+            color: #ecfdf5;
+        }
+
+        .feedback-toast.error {
+            display: flex;
+            background: #7f1d1d;
+            border: 0.25cqw solid var(--accent-red);
+            color: #fef2f2;
+        }
+
+        /* ==========================================================================
+           9. MISI 1: KLASIFIKASI PERANGKAT (TAP-TO-ASSIGN / DRAG & DROP HYBRID)
+           ========================================================================== */
+        .m1-workspace {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex: 1;
+            gap: 1.5cqh;
+        }
+
+        /* Area Kartu Perangkat Keras */
+        .hardware-tray {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 1cqw;
+            background: rgba(11, 19, 43, 0.7);
+            border: 0.2cqw dashed var(--border-color);
+            border-radius: 1.2cqw;
+            padding: 1.2cqh 1.2cqw;
+            min-height: 24cqh;
+            align-items: center;
+        }
+
+        .hw-chip {
+            background: var(--bg-card);
+            border: 0.2cqw solid var(--border-color);
+            border-radius: 1cqw;
+            padding: 0.8cqh 0.5cqw;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.15s, border-color 0.15s, background 0.15s;
+            height: 100%;
+            touch-action: manipulation;
+        }
+
+        .hw-chip.selected {
+            border-color: var(--accent-amber);
+            background: #33416e;
+            transform: translateY(-0.6cqh) scale(1.04);
+            box-shadow: 0 0 1.5cqw rgba(255, 190, 11, 0.5);
+        }
+
+        .hw-chip.placed {
+            opacity: 0.25;
+            pointer-events: none;
+            transform: scale(0.92);
+        }
+
+        .hw-chip svg {
+            width: 5.5cqw;
+            height: 5.5cqw;
+            margin-bottom: 0.6cqh;
+        }
+
+        .hw-chip span {
+            font-size: 0.8em;
+            font-weight: 700;
+            line-height: 1.15;
+        }
+
+        /* 4 Zona Kategori (Input, Process, Output, Storage) */
+        .category-zones {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5cqw;
+            flex: 1;
+        }
+
+        .cat-box {
+            background: var(--bg-panel);
+            border: 0.25cqw solid var(--border-color);
+            border-radius: 1.4cqw;
+            padding: 1.2cqh 1.2cqw;
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .cat-box.ready-target {
+            border-color: var(--accent-amber);
+            background: rgba(255, 190, 11, 0.08);
+        }
+
+        .cat-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.8cqh;
+            margin-bottom: 1cqh;
+        }
+
+        .cat-header h3 {
+            font-size: 1.05em;
+            font-weight: 800;
+        }
+
+        .cat-badge {
+            font-size: 0.78em;
+            padding: 0.2cqh 0.7cqw;
+            border-radius: 1cqw;
+            background: rgba(255, 255, 255, 0.12);
+            font-weight: 700;
+        }
+
+        .cat-slots {
+            display: flex;
+            flex-direction: column;
+            gap: 0.8cqh;
+            flex: 1;
+        }
+
+        .placed-pill {
+            background: rgba(0, 230, 118, 0.18);
+            border: 1px solid var(--accent-green);
+            color: #fff;
+            padding: 0.8cqh 1cqw;
+            border-radius: 0.8cqw;
+            font-size: 0.88em;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.6cqw;
+        }
+
+        /* ==========================================================================
+           10. MISI 2: DETEKSI FUNGSI HARDWARE (AKSI RADAR & KASUS DARURAT)
+           ========================================================================== */
+        .m2-workspace {
+            display: grid;
+            grid-template-columns: 1fr 1.15fr;
+            gap: 2.5cqw;
+            flex: 1;
+            align-items: stretch;
+        }
+
+        .case-monitor {
+            background: var(--bg-panel);
+            border: 0.25cqw solid var(--accent-blue);
+            border-radius: 1.5cqw;
+            padding: 2cqh 2cqw;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .case-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6cqw;
+            background: rgba(255, 0, 85, 0.2);
+            border: 1px solid var(--accent-red);
+            color: #ff80ab;
+            font-weight: 800;
+            font-size: 0.85em;
+            padding: 0.5cqh 1.2cqw;
+            border-radius: 0.8cqw;
+            align-self: flex-start;
+        }
+
+        .case-scenario {
+            font-size: 1.22em;
+            font-weight: 700;
+            line-height: 1.45;
+            color: #ffffff;
+            margin: 1.5cqh 0;
+        }
+
+        .case-hint-box {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 1cqw;
+            padding: 1.2cqh 1.5cqw;
+            font-size: 0.9em;
+            color: var(--accent-cyan);
+            border-left: 0.4cqw solid var(--accent-cyan);
+        }
+
+        .m2-options-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5cqw;
+        }
+
+        .hw-option-btn {
+            background: var(--bg-card);
+            border: 0.25cqw solid var(--border-color);
+            border-radius: 1.4cqw;
+            padding: 1.5cqh 1.5cqw;
+            color: var(--text-main);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 1cqh;
+            transition: transform 0.12s, border-color 0.2s, background 0.2s;
+        }
+
+        .hw-option-btn:active {
+            transform: scale(0.96);
+        }
+
+        .hw-option-btn.correct-ans {
+            background: rgba(0, 230, 118, 0.25);
+            border-color: var(--accent-green);
+        }
+
+        .hw-option-btn.wrong-ans {
+            background: rgba(255, 0, 85, 0.25);
+            border-color: var(--accent-red);
+        }
+
+        .hw-option-btn svg {
+            width: 7cqw;
+            height: 7cqw;
+        }
+
+        .hw-option-btn strong {
+            font-size: 1.1em;
+            display: block;
+        }
+
+        .hw-option-btn small {
+            font-size: 0.82em;
+            color: var(--text-muted);
+        }
+
+        /* ==========================================================================
+           11. MISI 3: ALUR PEMROSESAN DATA (SEQUENCING / MENGURUTKAN SIKLUS IPOS)
+           ========================================================================== */
+        .m3-workspace {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex: 1;
+            gap: 1.8cqh;
+        }
+
+        .scenario-strip {
+            background: rgba(58, 134, 255, 0.16);
+            border: 1px solid var(--accent-blue);
+            border-radius: 1cqw;
+            padding: 1.2cqh 1.8cqw;
+            font-size: 1em;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        /* 4 Slot Urutan Alur Data */
+        .pipeline-slots {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5cqw;
+            align-items: stretch;
+            min-height: 26cqh;
+        }
+
+        .pipe-slot {
+            background: rgba(11, 19, 43, 0.85);
+            border: 0.25cqw dashed var(--accent-cyan);
+            border-radius: 1.4cqw;
+            padding: 1.2cqh 1.2cqw;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .pipe-step-num {
+            position: absolute;
+            top: 0.8cqh;
+            left: 1cqw;
+            background: var(--accent-cyan);
+            color: #050811;
+            font-weight: 900;
+            font-size: 0.85em;
+            padding: 0.2cqh 0.8cqw;
+            border-radius: 0.6cqw;
+        }
+
+        .pipe-slot.filled {
+            border-style: solid;
+            border-color: var(--accent-amber);
+            background: var(--bg-panel);
+        }
+
+        /* Kartu Langkah Acak yang Bisa Dipilih */
+        .sequence-pool {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5cqw;
+            min-height: 20cqh;
+        }
+
+        .seq-card {
+            background: var(--bg-card);
+            border: 0.2cqw solid var(--border-color);
+            border-radius: 1.2cqw;
+            padding: 1.2cqh 1.2cqw;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.12s, opacity 0.2s;
+        }
+
+        .seq-card:active {
+            transform: scale(0.96);
+        }
+
+        .seq-card.used {
+            opacity: 0.25;
+            pointer-events: none;
+        }
+
+        .seq-card svg {
+            width: 5cqw;
+            height: 5cqw;
+            margin-bottom: 0.6cqh;
+        }
+
+        .seq-card strong {
+            font-size: 0.95em;
+            color: var(--accent-amber);
+            margin-bottom: 0.3cqh;
+        }
+
+        .seq-card span {
+            font-size: 0.82em;
+            color: var(--text-muted);
+            line-height: 1.25;
+        }
+
+        .m3-controls {
+            display: flex;
+            justify-content: center;
+            gap: 2cqw;
+        }
+
+        /* ==========================================================================
+           12. LAYAR AKHIR: HASIL AKHIR & SKOR AKHIR
+           ========================================================================== */
+        .result-layout {
+            display: grid;
+            grid-template-columns: 1fr 1.1fr;
+            gap: 3cqw;
+            height: 100%;
+            align-items: center;
+        }
+
+        .score-card-panel {
+            background: var(--bg-panel);
+            border: 0.3cqw solid var(--accent-cyan);
+            border-radius: 2cqw;
+            padding: 3cqh 2.5cqw;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 90%;
+        }
+
+        .rank-badge {
+            background: var(--accent-amber);
+            color: #050811;
+            font-weight: 900;
+            font-size: 1em;
+            padding: 0.6cqh 1.8cqw;
+            border-radius: 2cqw;
+            margin-bottom: 1.5cqh;
+        }
+
+        .final-score-num {
+            font-size: 4em;
+            font-weight: 900;
+            color: var(--accent-cyan);
+            line-height: 1;
+            margin: 1cqh 0;
+            font-family: var(--font-mono);
+        }
+
+        .summary-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1.4cqh;
+        }
+
+        .summary-row {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 1.2cqw;
+            padding: 1.4cqh 1.8cqw;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .summary-row strong {
+            color: var(--accent-cyan);
+            font-size: 1.05em;
+        }
+
+        .summary-row span {
+            color: var(--text-muted);
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+
+<div id="viewport-wrapper">
+    <main id="game-stage" role="application" aria-label="Gim Edukasi Informatika: Cyber Core Rescue">
+        <div class="bg-grid"></div>
+
+        <!-- ======================================================================
+             TOP HUD: INDIKATOR PROGRES LEVEL, SKOR, INTEGRITAS & KONTROL AUDIO
+             ====================================================================== -->
+        <header id="hud-bar">
+            <div class="hud-brand">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <rect x="4" y="4" width="16" height="16" rx="2"/>
+                    <rect x="9" y="9" width="6" height="6"/>
+                    <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+                </svg>
+                <span>CYBER CORE RESCUE</span>
+            </div>
+
+            <!-- Pathway Progress Tracker -->
+            <nav class="pathway-tracker" aria-label="Progres Misi">
+                <div id="step-1" class="step-node">MISI 1: KLASIFIKASI</div>
+                <div class="step-line"></div>
+                <div id="step-2" class="step-node">MISI 2: DETEKSI FUNGSI</div>
+                <div class="step-line"></div>
+                <div id="step-3" class="step-node">MISI 3: SIKLUS IPOS</div>
+            </nav>
+
+            <div class="hud-stats">
+                <div class="stat-pill stat-health" title="Integritas Sistem">
+                    <span>⚡ INTEGRITAS:</span>
+                    <span id="hud-health">100%</span>
+                </div>
+                <div class="stat-pill stat-score" title="Skor Misi">
+                    <span>★ SKOR:</span>
+                    <span id="hud-score">0</span>
+                </div>
+                <button id="btn-sound" class="btn-icon" type="button" aria-label="Suara Aktif" title="Aktif/Nonaktifkan Suara">
+                    🔊
+                </button>
+            </div>
+        </header>
+
+        <!-- ======================================================================
+             KONTAINER UTAMA HALAMAN SPA
+             ====================================================================== -->
+        <div id="screen-container">
+
+            <!-- 1. HALAMAN PEMBUKA -->
+            <section id="screen-intro" class="screen active">
+                <div class="intro-layout">
+                    <div>
+                        <div class="badge-subject">INFORMATIKA • FASE E / KELAS 10 • HARDWARE</div>
+                        <h1 class="hero-title">MISI PENYELAMATAN INTI KOMPUTER</h1>
+                        <p class="hero-desc">
+                            Sistem komputer utama laboratorium mengalami gangguan distribusi perangkat keras! Sebagai <strong>Teknisi Siber Muda</strong>, kamu harus mengidentifikasi dan menyusun kembali komponen <em>Input, Process, Output,</em> dan <em>Storage</em> agar sistem kembali beroperasi normal.
+                        </p>
+                        <div class="goal-box">
+                            <strong>🎯 Tujuan Pembelajaran:</strong><br>
+                            Mampu mengidentifikasi perangkat keras input, proses, output, dan penyimpanan serta menjelaskan fungsinya dalam alur kerja sistem komputer.
+                        </div>
+                        <div style="display: flex; gap: 1.5cqw;">
+                            <button id="btn-to-instruction" class="btn-primary" type="button">
+                                MULAI BRIFING MISI ▶
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="hero-visual">
+                        <!-- Ilustrasi SVG Motherboard & Sistem Komputer -->
+                        <svg viewBox="0 0 320 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="20" y="20" width="280" height="220" rx="18" fill="#111b36" stroke="#00f5d4" stroke-width="4"/>
+                            <!-- Jalur Sirkuit -->
+                            <path d="M50 60H110M50 130H100M50 200H110M210 60H270M220 130H270M210 200H270" stroke="#3a86ff" stroke-width="4" stroke-linecap="round"/>
+                            <circle cx="50" cy="60" r="6" fill="#00f5d4"/>
+                            <circle cx="50" cy="130" r="6" fill="#00f5d4"/>
+                            <circle cx="50" cy="200" r="6" fill="#00f5d4"/>
+                            <circle cx="270" cy="60" r="6" fill="#ffbe0b"/>
+                            <circle cx="270" cy="130" r="6" fill="#ffbe0b"/>
+                            <circle cx="270" cy="200" r="6" fill="#ffbe0b"/>
+                            <!-- CPU Core Tengah -->
+                            <rect x="105" y="75" width="110" height="110" rx="14" fill="#1c2541" stroke="#ffbe0b" stroke-width="4"/>
+                            <rect x="125" y="95" width="70" height="70" rx="8" fill="#00f5d4" fill-opacity="0.2" stroke="#00f5d4" stroke-width="3"/>
+                            <text x="160" y="136" text-anchor="middle" fill="#ffffff" font-family="monospace" font-weight="bold" font-size="22">CPU</text>
+                            <!-- Label IPOS -->
+                            <text x="65" y="45" fill="#00f5d4" font-family="sans-serif" font-weight="bold" font-size="13">INPUT</text>
+                            <text x="255" y="45" text-anchor="end" fill="#ffbe0b" font-family="sans-serif" font-weight="bold" font-size="13">OUTPUT</text>
+                            <text x="160" y="222" text-anchor="middle" fill="#00e676" font-family="sans-serif" font-weight="bold" font-size="13">STORAGE &amp; MEMORY</text>
+                        </svg>
+                        <p style="margin-top: 1.5cqh; font-weight: 700; color: var(--accent-cyan); font-size: 0.95em;">
+                            STATUS SISTEM: SIAP DIAKTIFKAN
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. INSTRUKSI PERMAINAN -->
+            <section id="screen-instruction" class="screen">
+                <div class="instruction-header">
+                    <h2>PANDUAN OPERASI TEKNISI SIBER</h2>
+                    <p style="color: var(--text-muted);">Selesaikan 3 tahapan jalur misi (Pathway) secara berurutan untuk memulihkan sistem.</p>
+                </div>
+
+                <div class="mission-cards-grid">
+                    <div class="info-card">
+                        <div>
+                            <span class="info-card-tag">TAHAP 1</span>
+                            <h3>Klasifikasi Perangkat</h3>
+                            <p>Kelompokkan 8 perangkat keras komputer ke dalam 4 kategori utama: <strong>Input (Masukan), Process (Pemroses), Output (Keluaran),</strong> dan <strong>Storage (Penyimpanan)</strong>.</p>
+                        </div>
+                        <p style="color: var(--accent-green); font-weight: 700;">+100 Poin per perangkat tepat</p>
+                    </div>
+
+                    <div class="info-card">
+                        <div>
+                            <span class="info-card-tag">TAHAP 2</span>
+                            <h3>Deteksi Fungsi Darurat</h3>
+                            <p>Analisis 4 laporan kerusakan sistem komputer di lapangan dan pilih komponen perangkat keras yang memiliki fungsi sesuai untuk mengatasinya.</p>
+                        </div>
+                        <p style="color: var(--accent-green); font-weight: 700;">+200 Poin per analisis tepat</p>
+                    </div>
+
+                    <div class="info-card">
+                        <div>
+                            <span class="info-card-tag">TAHAP 3</span>
+                            <h3>Simulasi Siklus IPOS</h3>
+                            <p>Susun urutan aliran data dari perangkat masukan hingga menghasilkan keluaran dan tersimpan dalam memori komputer secara berurutan.</p>
+                        </div>
+                        <p style="color: var(--accent-green); font-weight: 700;">+400 Poin penyelesaian siklus</p>
+                    </div>
+                </div>
+
+                <div class="control-tip-bar">
+                    <div style="font-size: 0.92em;">
+                        <strong>💡 Cara Bermain (Mouse &amp; Layar Sentuh):</strong> Ketuk/klik kartu perangkat atau jawaban untuk memilih, lalu ketuk zona tujuan. Kesalahan mengurangi <strong>10% Integritas Sistem</strong>.
+                    </div>
+                    <button id="btn-start-m1" class="btn-primary" type="button">
+                        LUNCURKAN MISI 1 🚀
+                    </button>
+                </div>
+            </section>
+
+            <!-- 3. MISI / TANTANGAN 1: KLASIFIKASI PERANGKAT (INPUT, PROCESS, OUTPUT, STORAGE) -->
+            <section id="screen-mission-1" class="screen">
+                <div class="mission-top-banner">
+                    <div class="mission-title-group">
+                        <h2>MISI 1: SORTIR KOMPONEN HARDWARE</h2>
+                        <p id="m1-guide-text">Langkah: Ketuk satu kartu perangkat di atas, lalu ketuk kotak kategori yang sesuai di bawah!</p>
+                    </div>
+                    <div class="stat-pill" style="border-color: var(--accent-cyan);">
+                        <span>Tersusun:</span>
+                        <strong id="m1-progress" style="color: var(--accent-cyan);">0 / 8</strong>
+                    </div>
+                </div>
+
+                <div class="m1-workspace">
+                    <!-- Rak Perangkat Keras -->
+                    <div id="m1-tray" class="hardware-tray" aria-label="Daftar Perangkat Keras"></div>
+
+                    <!-- 4 Kotak Kategori -->
+                    <div class="category-zones">
+                        <div class="cat-box" data-cat="input" role="button" tabindex="0">
+                            <div class="cat-header">
+                                <h3 style="color: #00f5d4;">📥 INPUT</h3>
+                                <span class="cat-badge" id="count-input">0/2</span>
+                            </div>
+                            <div class="cat-slots" id="slots-input"></div>
+                        </div>
+
+                        <div class="cat-box" data-cat="process" role="button" tabindex="0">
+                            <div class="cat-header">
+                                <h3 style="color: #ffbe0b;">⚙️ PROCESS</h3>
+                                <span class="cat-badge" id="count-process">0/2</span>
+                            </div>
+                            <div class="cat-slots" id="slots-process"></div>
+                        </div>
+
+                        <div class="cat-box" data-cat="output" role="button" tabindex="0">
+                            <div class="cat-header">
+                                <h3 style="color: #3a86ff;">📤 OUTPUT</h3>
+                                <span class="cat-badge" id="count-output">0/2</span>
+                            </div>
+                            <div class="cat-slots" id="slots-output"></div>
+                        </div>
+
+                        <div class="cat-box" data-cat="storage" role="button" tabindex="0">
+                            <div class="cat-header">
+                                <h3 style="color: #00e676;">💾 STORAGE</h3>
+                                <span class="cat-badge" id="count-storage">0/2</span>
+                            </div>
+                            <div class="cat-slots" id="slots-storage"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. MISI / TANTANGAN 2: DETEKSI FUNGSI HARDWARE -->
+            <section id="screen-mission-2" class="screen">
+                <div class="mission-top-banner">
+                    <div class="mission-title-group">
+                        <h2>MISI 2: ANALISIS FUNGSI PERANGKAT KERAS</h2>
+                        <p>Baca kebutuhan sistem pada monitor kasus dan pilih perangkat keras yang paling tepat!</p>
+                    </div>
+                    <div class="stat-pill" style="border-color: var(--accent-amber);">
+                        <span>Kasus Selesai:</span>
+                        <strong id="m2-progress" style="color: var(--accent-amber);">1 / 4</strong>
+                    </div>
+                </div>
+
+                <div class="m2-workspace">
+                    <div class="case-monitor">
+                        <div>
+                            <div class="case-tag" id="m2-case-badge">⚠️ LAPORAN GANGGUAN #1</div>
+                            <p class="case-scenario" id="m2-question-text">Memuat skenario...</p>
+                        </div>
+                        <div class="case-hint-box" id="m2-hint-text">
+                            Petunjuk teknis akan tampil di sini.
+                        </div>
+                    </div>
+
+                    <div class="m2-options-grid" id="m2-options-container"></div>
+                </div>
+            </section>
+
+            <!-- 5. MISI / TANTANGAN 3: MENGURUTKAN ALUR KERJA SISTEM KOMPUTER (IPOS) -->
+            <section id="screen-mission-3" class="screen">
+                <div class="mission-top-banner">
+                    <div class="mission-title-group">
+                        <h2>MISI 3: REKONSTRUKSI ALUR SIKLUS IPOS</h2>
+                        <p>Ketuk tahapan di bawah secara berurutan (Langkah 1 → Langkah 4) untuk memulihkan aliran data!</p>
+                    </div>
+                    <div class="stat-pill" style="border-color: var(--accent-green);">
+                        <span>Simulasi:</span>
+                        <strong id="m3-progress" style="color: var(--accent-green);">1 / 2</strong>
+                    </div>
+                </div>
+
+                <div class="m3-workspace">
+                    <div class="scenario-strip" id="m3-scenario-desc">
+                        Skenario Alur Data: ...
+                    </div>
+
+                    <!-- 4 Slot Pipeline -->
+                    <div class="pipeline-slots" id="m3-slots"></div>
+
+                    <!-- Kartu Pilihan Langkah Acak -->
+                    <div class="sequence-pool" id="m3-pool"></div>
+
+                    <div class="m3-controls">
+                        <button id="btn-m3-reset" class="btn-secondary" type="button">↺ Ulangi Urutan</button>
+                        <button id="btn-m3-verify" class="btn-primary" type="button">✓ Aktifkan Alur Data</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6 & 7. HASIL AKHIR & SKOR AKHIR -->
+            <section id="screen-result" class="screen">
+                <div class="result-layout">
+                    <div class="score-card-panel">
+                        <div class="rank-badge" id="result-rank">PREDIKAT: TEKNISI SIBER UTAMA</div>
+                        <h2 id="result-status-title" style="font-size: 1.6em; color: #fff;">SISTEM BERHASIL DIPULIHKAN!</h2>
+                        <div class="final-score-num" id="result-final-score">0</div>
+                        <p style="color: var(--text-muted); font-size: 0.95em; margin-bottom: 2.5cqh;">
+                            Total Skor Akhir &amp; Bonus Integritas Sistem (<span id="result-health-bonus">100%</span>)
+                        </p>
+                        <button id="btn-restart-game" class="btn-primary" type="button">
+                            🔄 MAIN ULANG MISI
+                        </button>
+                    </div>
+
+                    <div class="summary-list">
+                        <h3 style="color: var(--accent-cyan); font-size: 1.3em;">Rangkuman Capaian Kompetensi</h3>
+                        <div class="summary-row">
+                            <div>
+                                <strong>Misi 1: Klasifikasi Hardware</strong><br>
+                                <span>Mengelompokkan perangkat Input, Process, Output, dan Storage.</span>
+                            </div>
+                            <strong id="sum-m1" style="color: var(--accent-green);">TUNTAS</strong>
+                        </div>
+                        <div class="summary-row">
+                            <div>
+                                <strong>Misi 2: Identifikasi Fungsi</strong><br>
+                                <span>Menentukan peran spesifik komponen dalam pemrosesan komputer.</span>
+                            </div>
+                            <strong id="sum-m2" style="color: var(--accent-green);">TUNTAS</strong>
+                        </div>
+                        <div class="summary-row">
+                            <div>
+                                <strong>Misi 3: Alur Siklus IPOS</strong><br>
+                                <span>Menyusun urutan kerja Input → Process → Output &amp; Storage.</span>
+                            </div>
+                            <strong id="sum-m3" style="color: var(--accent-green);">TUNTAS</strong>
+                        </div>
+                        <div class="goal-box" style="margin-bottom: 0;">
+                            <strong>💡 Kesimpulan Materi:</strong> Sistem komputer bekerja melalui siklus <strong>IPOS</strong>—data masuk lewat <em>Input</em>, diolah oleh <em>Process (CPU/RAM)</em>, ditampilkan via <em>Output</em>, dan disimpan secara permanen di <em>Storage</em>.
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- BANNER UMPAN BALIK LANGSUNG -->
+        <div id="feedback-toast" class="feedback-toast" role="status" aria-live="polite"></div>
+    </main>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * MODUL 1: SINTESIS AUDIO OFFLINE (WEB AUDIO API - TANPA FILE EKSTERNAL/CDN)
+ * ============================================================================
+ */
+const SoundFX = (() => {
+    let ctx = null;
+    let enabled = true;
+
+    function init() {
+        if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+            ctx.resume();
+        }
+    }
+
+    function playTone(freq, type, duration, startTime = 0, gainVal = 0.18) {
+        if (!enabled) return;
+        try {
+            init();
+            if (!ctx) return;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + startTime);
+
+            gain.gain.setValueAtTime(gainVal, ctx.currentTime + startTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startTime + duration);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + startTime);
+            osc.stop(ctx.currentTime + startTime + duration);
+        } catch (e) {
+            // Abaikan jika browser membatasi audio sebelum interaksi
+        }
+    }
+
+    return {
+        toggle() {
+            enabled = !enabled;
+            return enabled;
+        },
+        isEnabled() {
+            return enabled;
+        },
+        click() {
+            playTone(620, 'sine', 0.08, 0, 0.12);
+        },
+        correct() {
+            playTone(523.25, 'triangle', 0.14, 0, 0.2);
+            playTone(659.25, 'triangle', 0.14, 0.1, 0.2);
+            playTone(783.99, 'triangle', 0.24, 0.2, 0.22);
+        },
+        wrong() {
+            playTone(220, 'sawtooth', 0.18, 0, 0.18);
+            playTone(165, 'sawtooth', 0.25, 0.15, 0.18);
+        },
+        victory() {
+            playTone(523.25, 'triangle', 0.15, 0, 0.2);
+            playTone(659.25, 'triangle', 0.15, 0.12, 0.2);
+            playTone(783.99, 'triangle', 0.15, 0.24, 0.2);
+            playTone(1046.5, 'triangle', 0.4, 0.36, 0.25);
+        }
+    };
+})();
+
+/**
+ * ============================================================================
+ * MODUL 2: ASET IKON SVG OFFLINE & DATABASE MATERI INFORMATIKA FASE E
+ * ============================================================================
+ */
+const SVG_ICONS = {
+    keyboard: `<svg viewBox="0 0 64 64" fill="none" stroke="#00f5d4" stroke-width="3"><rect x="6" y="18" width="52" height="28" rx="4" fill="#1c2541"/><path d="M14 26h4M22 26h4M30 26h4M38 26h4M46 26h4M14 33h4M22 33h4M30 33h4M38 33h4M46 33h4M20 40h24" stroke="#fff" stroke-linecap="round"/></svg>`,
+    scanner: `<svg viewBox="0 0 64 64" fill="none" stroke="#00f5d4" stroke-width="3"><rect x="10" y="28" width="44" height="20" rx="3" fill="#1c2541"/><path d="M12 28L48 14" stroke="#ffbe0b" stroke-width="3.5" stroke-linecap="round"/><line x1="16" y1="36" x2="48" y2="36" stroke="#00f5d4" stroke-width="2.5"/></svg>`,
+    cpu: `<svg viewBox="0 0 64 64" fill="none" stroke="#ffbe0b" stroke-width="3"><rect x="16" y="16" width="32" height="32" rx="4" fill="#1c2541"/><rect x="23" y="23" width="18" height="18" rx="2" fill="#ffbe0b" fill-opacity="0.25"/><path d="M24 8v8M32 8v8M40 8v8M24 48v8M32 48v8M40 48v8M8 24h8M8 32h8M8 40h8M48 24h8M48 32h8M48 40h8" stroke="#00f5d4"/></svg>`,
+    gpu: `<svg viewBox="0 0 64 64" fill="none" stroke="#ffbe0b" stroke-width="3"><rect x="8" y="20" width="48" height="24" rx="4" fill="#1c2541"/><circle cx="23" cy="32" r="7" stroke="#00f5d4"/><circle cx="42" cy="32" r="7" stroke="#00f5d4"/><path d="M14 44v6h16v-6" stroke="#ffbe0b"/></svg>`,
+    monitor: `<svg viewBox="0 0 64 64" fill="none" stroke="#3a86ff" stroke-width="3"><rect x="8" y="12" width="48" height="32" rx="4" fill="#1c2541"/><path d="M26 44l-3 8h18l-3-8M20 52h24" stroke="#00f5d4" stroke-linecap="round"/><path d="M18 28l8-6 7 8 11-10" stroke="#00e676" stroke-width="2.5"/></svg>`,
+    printer: `<svg viewBox="0 0 64 64" fill="none" stroke="#3a86ff" stroke-width="3"><path d="M18 22V12h28v10" stroke="#00f5d4"/><rect x="10" y="22" width="44" height="22" rx="4" fill="#1c2541"/><rect x="18" y="36" width="28" height="16" fill="#fff" stroke="#3a86ff"/><line x1="23" y1="42" x2="41" y2="42" stroke="#1c2541" stroke-width="2"/><line x1="23" y1="47" x2="36" y2="47" stroke="#1c2541" stroke-width="2"/></svg>`,
+    ssd: `<svg viewBox="0 0 64 64" fill="none" stroke="#00e676" stroke-width="3"><rect x="14" y="10" width="36" height="44" rx="4" fill="#1c2541"/><rect x="20" y="18" width="24" height="14" rx="2" stroke="#00f5d4"/><circle cx="20" cy="46" r="2" fill="#00e676"/><circle cx="44" cy="46" r="2" fill="#00e676"/></svg>`,
+    flashdisk: `<svg viewBox="0 0 64 64" fill="none" stroke="#00e676" stroke-width="3"><rect x="22" y="8" width="20" height="14" fill="#cbd5e1" stroke="#00f5d4"/><rect x="18" y="22" width="28" height="34" rx="5" fill="#1c2541"/><path d="M32 30v16M27 35l5-5 5 5" stroke="#00e676" stroke-linecap="round"/></svg>`,
+    ram: `<svg viewBox="0 0 64 64" fill="none" stroke="#ffbe0b" stroke-width="3"><rect x="6" y="22" width="52" height="20" rx="2" fill="#1c2541"/><rect x="12" y="26" width="8" height="10" fill="#00f5d4"/><rect x="24" y="26" width="8" height="10" fill="#00f5d4"/><rect x="36" y="26" width="8" height="10" fill="#00f5d4"/><rect x="48" y="26" width="6" height="10" fill="#00f5d4"/><path d="M10 42v4M18 42v4M26 42v4M38 42v4M46 42v4M54 42v4" stroke="#ffbe0b"/></svg>`,
+    mouse: `<svg viewBox="0 0 64 64" fill="none" stroke="#00f5d4" stroke-width="3"><rect x="20" y="12" width="24" height="40" rx="12" fill="#1c2541"/><line x1="32" y1="12" x2="32" y2="28"/><line x1="20" y1="28" x2="44" y2="28"/><rect x="30" y="17" width="4" height="7" rx="2" fill="#ffbe0b"/></svg>`
+};
+
+// DATA MISI 1: 8 Perangkat Keras (2 per kategori)
+const MISSION_1_ITEMS = [
+    { id: 'hw1', name: 'Keyboard', category: 'input', icon: 'keyboard', desc: 'Memasukkan karakter huruf, angka, dan perintah teks ke komputer.' },
+    { id: 'hw2', name: 'Processor (CPU)', category: 'process', icon: 'cpu', desc: 'Otak komputer yang mengeksekusi instruksi aritmatika dan logika.' },
+    { id: 'hw3', name: 'Monitor LED', category: 'output', icon: 'monitor', desc: 'Menampilkan hasil pengolahan data dalam bentuk visual di layar.' },
+    { id: 'hw4', name: 'SSD NVMe', category: 'storage', icon: 'ssd', desc: 'Media penyimpanan data permanen berkecepatan baca/tulis tinggi.' },
+    { id: 'hw5', name: 'Scanner Dokumen', category: 'input', icon: 'scanner', desc: 'Memindai dokumen fisik menjadi berkas citra digital.' },
+    { id: 'hw6', name: 'VGA / GPU Card', category: 'process', icon: 'gpu', desc: 'Memproses dan merender kalkulasi grafis serta tampilan 3D.' },
+    { id: 'hw7', name: 'Printer Laser', category: 'output', icon: 'printer', desc: 'Mencetak dokumen digital ke atas media kertas (hardcopy).' },
+    { id: 'hw8', name: 'USB Flashdisk', category: 'storage', icon: 'flashdisk', desc: 'Media penyimpanan portabel berbasis memori flash untuk transfer data.' }
+];
+
+// DATA MISI 2: 4 Kasus Deteksi Fungsi Hardware
+const MISSION_2_CASES = [
+    {
+        badge: '⚠️ KASUS #1: KINERJA MULTITASKING LAMBAT',
+        question: 'Server laboratorium melambat saat membuka banyak aplikasi bersamaan karena ruang penyimpanan sementara untuk data yang sedang aktif diproses terlalu penuh. Komponen apa yang harus ditingkatkan?',
+        hint: 'Petunjuk: Memori berkecepatan tinggi yang bersifat volatile (data hilang saat listrik mati) dan bekerja langsung bersama CPU.',
+        correctId: 'ram',
+        options: [
+            { id: 'ram', name: 'RAM (Random Access Memory)', sub: 'Penyimpanan data sementara saat diproses', icon: 'ram' },
+            { id: 'printer', name: 'Printer Inkjet', sub: 'Pencetak dokumen fisik ke kertas', icon: 'printer' },
+            { id: 'scanner', name: 'Barcode Scanner', sub: 'Pemindai kode batang produk', icon: 'scanner' },
+            { id: 'mouse', name: 'Optical Mouse', sub: 'Perangkat penunjuk kursor layar', icon: 'mouse' }
+        ]
+    },
+    {
+        badge: '⚠️ KASUS #2: KEBUTUHAN RENDERING GRAFIS 3D',
+        question: 'Tim desain membutuhkan komponen pemroses khusus untuk mempercepat perhitungan piksel, tekstur, dan animasi 3D agar tidak membebani CPU utama. Perangkat keras mana yang berfungsi untuk tugas ini?',
+        hint: 'Petunjuk: Unit pemroses grafis khusus yang terhubung ke slot PCIe pada motherboard.',
+        correctId: 'gpu',
+        options: [
+            { id: 'ssd', name: 'Solid State Drive (SSD)', sub: 'Penyimpanan sistem operasi permanen', icon: 'ssd' },
+            { id: 'gpu', name: 'GPU / Kartu Grafis (VGA)', sub: 'Pemroses rendering visual & grafis', icon: 'gpu' },
+            { id: 'keyboard', name: 'Mechanical Keyboard', sub: 'Perangkat masukan pengetikan tombol', icon: 'keyboard' },
+            { id: 'flashdisk', name: 'USB Flash Drive', sub: 'Media simpan eksternal portabel', icon: 'flashdisk' }
+        ]
+    },
+    {
+        badge: '⚠️ KASUS #3: DIGITALISASI ARSIP KERTAS',
+        question: 'Bagian administrasi memiliki tumpukan ijazah kertas yang harus diubah menjadi format gambar/PDF di dalam komputer agar dapat diarsipkan secara digital. Perangkat input apa yang diperlukan?',
+        hint: 'Petunjuk: Perangkat masukan optik yang memantulkan cahaya pada permukaan kertas.',
+        correctId: 'scanner',
+        options: [
+            { id: 'monitor', name: 'Monitor IPS', sub: 'Penampil antarmuka sistem operasi', icon: 'monitor' },
+            { id: 'cpu', name: 'Microprocessor (CPU)', sub: 'Pengendali utama instruksi program', icon: 'cpu' },
+            { id: 'scanner', name: 'Flatbed Scanner', sub: 'Pemindai dokumen fisik ke digital', icon: 'scanner' },
+            { id: 'printer', name: 'Thermal Printer', sub: 'Pencetak struk & dokumen fisik', icon: 'printer' }
+        ]
+    },
+    {
+        badge: '⚠️ KASUS #4: PENYIMPANAN SISTEM OPERASI',
+        question: 'Komputer membutuhkan media penyimpanan non-volatile (data tetap tersimpan meski daya dimatikan) untuk menyimpan Sistem Operasi dan seluruh berkas proyek secara permanen. Komponen manakah itu?',
+        hint: 'Petunjuk: Media penyimpanan internal modern tanpa piringan mekanis berputar.',
+        correctId: 'ssd',
+        options: [
+            { id: 'ram', name: 'Modul RAM DDR4', sub: 'Memori kerja sementara (volatile)', icon: 'ram' },
+            { id: 'mouse', name: 'Wireless Mouse', sub: 'Penggerak pointer pada antarmuka', icon: 'mouse' },
+            { id: 'ssd', name: 'SSD (Solid State Drive)', sub: 'Penyimpanan data permanen berkecepatan tinggi', icon: 'ssd' },
+            { id: 'monitor', name: 'Layar Monitor', sub: 'Perangkat keluaran visual digital', icon: 'monitor' }
+        ]
+    }
+];
+
+// DATA MISI 3: 2 Skenario Mengurutkan Siklus IPOS
+const MISSION_3_SCENARIOS = [
+    {
+        title: 'Skenario 1: Pembuatan & Pencetakan Laporan Praktikum Informatika',
+        steps: [
+            { order: 1, stage: '1. INPUT (MASUKAN)', title: 'Pengetikan via Keyboard', desc: 'Siswa mengetik naskah laporan menggunakan tombol keyboard.', icon: 'keyboard' },
+            { order: 2, stage: '2. PROCESS (PEMROSESAN)', title: 'Pengolahan oleh CPU & RAM', desc: 'CPU dan RAM mengolah kode karakter menjadi format dokumen.', icon: 'cpu' },
+            { order: 3, stage: '3. OUTPUT (KELUARAN)', title: 'Tampil di Monitor & Printer', desc: 'Dokumen ditampilkan di layar monitor lalu dicetak printer.', icon: 'printer' },
+            { order: 4, stage: '4. STORAGE (PENYIMPANAN)', title: 'Simpan Permanen di SSD', desc: 'Berkas laporan disimpan ke dalam SSD agar dapat dibuka kembali.', icon: 'ssd' }
+        ]
+    },
+    {
+        title: 'Skenario 2: Pemindaian Foto & Penyuntingan Desain Grafis',
+        steps: [
+            { order: 1, stage: '1. INPUT (MASUKAN)', title: 'Pemindaian via Scanner', desc: 'Scanner memindai sketsa gambar kertas menjadi data digital.', icon: 'scanner' },
+            { order: 2, stage: '2. PROCESS (PEMROSESAN)', title: 'Rendering oleh CPU & GPU', desc: 'GPU dan CPU memproses efek warna dan resolusi gambar.', icon: 'gpu' },
+            { order: 3, stage: '3. OUTPUT (KELUARAN)', title: 'Pratinjau pada Monitor', desc: 'Monitor menampilkan hasil akhir desain grafis beresolusi tinggi.', icon: 'monitor' },
+            { order: 4, stage: '4. STORAGE (PENYIMPANAN)', title: 'Cadangkan ke Flashdisk', desc: 'File desain disalin ke USB Flashdisk untuk dibawa presentasi.', icon: 'flashdisk' }
+        ]
+    }
+];
+
+/**
+ * ============================================================================
+ * MODUL 3: STATE UTAMA GIM & KONTROLER NAVIGASI SPA
+ * ============================================================================
+ */
+const GameState = {
+    score: 0,
+    health: 100,
+    currentScreen: 'intro',
+    // State Misi 1
+    m1SelectedItemId: null,
+    m1PlacedIds: new Set(),
+    m1Counts: { input: 0, process: 0, output: 0, storage: 0 },
+    // State Misi 2
+    m2CaseIndex: 0,
+    m2Locked: false,
+    // State Misi 3
+    m3ScenarioIndex: 0,
+    m3Slots: [null, null, null, null]
+};
+
+let feedbackTimeout = null;
+
+function showFeedback(message, isSuccess = true) {
+    const toast = document.getElementById('feedback-toast');
+    if (feedbackTimeout) clearTimeout(feedbackTimeout);
+
+    toast.textContent = (isSuccess ? '✅ ' : '❌ ') + message;
+    toast.className = 'feedback-toast ' + (isSuccess ? 'success' : 'error');
+
+    feedbackTimeout = setTimeout(() => {
+        toast.className = 'feedback-toast';
+    }, 2800);
+}
+
+function updateHUD() {
+    document.getElementById('hud-score').textContent = GameState.score;
+    const healthEl = document.getElementById('hud-health');
+    healthEl.textContent = GameState.health + '%';
+    healthEl.style.color = GameState.health > 50 ? 'var(--accent-green)' : (GameState.health > 20 ? 'var(--accent-amber)' : 'var(--accent-red)');
+}
+
+function applyPenalty(reason) {
+    GameState.health = Math.max(10, GameState.health - 10);
+    updateHUD();
+    SoundFX.wrong();
+    const stage = document.getElementById('game-stage');
+    stage.classList.remove('shake');
+    void stage.offsetWidth; // trigger reflow
+    stage.classList.add('shake');
+    showFeedback(reason + ' (-10% Integritas)', false);
+}
+
+function switchScreen(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    const target = document.getElementById('screen-' + screenId);
+    if (target) target.classList.add('active');
+    GameState.currentScreen = screenId;
+
+    // Update indikator pathway di HUD
+    const s1 = document.getElementById('step-1');
+    const s2 = document.getElementById('step-2');
+    const s3 = document.getElementById('step-3');
+    [s1, s2, s3].forEach(el => el.classList.remove('active', 'done'));
+
+    if (screenId === 'mission-1') {
+        s1.classList.add('active');
+    } else if (screenId === 'mission-2') {
+        s1.classList.add('done');
+        s2.classList.add('active');
+    } else if (screenId === 'mission-3') {
+        s1.classList.add('done');
+        s2.classList.add('done');
+        s3.classList.add('active');
+    } else if (screenId === 'result') {
+        s1.classList.add('done');
+        s2.classList.add('done');
+        s3.classList.add('done');
+    }
+}
+
+function shuffleArray(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+}
+
+/**
+ * ============================================================================
+ * MODUL 4: LOGIKA MISI 1 (KLASIFIKASI PERANGKAT KERAS)
+ * ============================================================================
+ */
+function initMission1() {
+    GameState.m1SelectedItemId = null;
+    GameState.m1PlacedIds.clear();
+    GameState.m1Counts = { input: 0, process: 0, output: 0, storage: 0 };
+
+    document.getElementById('m1-progress').textContent = '0 / 8';
+    ['input', 'process', 'output', 'storage'].forEach(cat => {
+        document.getElementById('slots-' + cat).innerHTML = '';
+        document.getElementById('count-' + cat).textContent = '0/2';
+    });
+
+    const tray = document.getElementById('m1-tray');
+    tray.innerHTML = '';
+
+    const shuffledItems = shuffleArray(MISSION_1_ITEMS);
+    shuffledItems.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'hw-chip';
+        card.id = 'chip-' + item.id;
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.innerHTML = `
+            ${SVG_ICONS[item.icon]}
+            <span>${item.name}</span>
+        `;
+
+        card.addEventListener('click', () => selectHardwareChip(item.id));
+        tray.appendChild(card);
+    });
+
+    updateCategoryHighlights();
+}
+
+function selectHardwareChip(itemId) {
+    if (GameState.m1PlacedIds.has(itemId)) return;
+    SoundFX.click();
+
+    // Toggle seleksi
+    if (GameState.m1SelectedItemId === itemId) {
+        GameState.m1SelectedItemId = null;
+    } else {
+        GameState.m1SelectedItemId = itemId;
+    }
+
+    document.querySelectorAll('.hw-chip').forEach(el => el.classList.remove('selected'));
+    if (GameState.m1SelectedItemId) {
+        const activeEl = document.getElementById('chip-' + GameState.m1SelectedItemId);
+        if (activeEl) activeEl.classList.add('selected');
+        const itemObj = MISSION_1_ITEMS.find(i => i.id === itemId);
+        document.getElementById('m1-guide-text').textContent = `Terpilih: ${itemObj.name} — Sekarang ketuk kotak kategori (Input / Process / Output / Storage)!`;
+    } else {
+        document.getElementById('m1-guide-text').textContent = 'Langkah: Ketuk satu kartu perangkat di atas, lalu ketuk kotak kategori yang sesuai di bawah!';
+    }
+
+    updateCategoryHighlights();
+}
+
+function updateCategoryHighlights() {
+    const hasSelection = Boolean(GameState.m1SelectedItemId);
+    document.querySelectorAll('.cat-box').forEach(box => {
+        if (hasSelection) {
+            box.classList.add('ready-target');
+        } else {
+            box.classList.remove('ready-target');
+        }
+    });
+}
+
+function handleCategoryClick(targetCategory) {
+    if (!GameState.m1SelectedItemId) {
+        showFeedback('Pilih salah satu kartu perangkat keras di atas terlebih dahulu!', false);
+        return;
+    }
+
+    const item = MISSION_1_ITEMS.find(i => i.id === GameState.m1SelectedItemId);
+    if (!item) return;
+
+    if (item.category === targetCategory) {
+        // Jawaban Benar
+        SoundFX.correct();
+        GameState.m1PlacedIds.add(item.id);
+        GameState.m1Counts[targetCategory]++;
+        GameState.score += 100;
+        updateHUD();
+
+        // Tandai kartu di rak sudah ditempatkan
+        const chipEl = document.getElementById('chip-' + item.id);
+        chipEl.classList.remove('selected');
+        chipEl.classList.add('placed');
+
+        // Tambahkan badge ke dalam kotak kategori
+        const slotContainer = document.getElementById('slots-' + targetCategory);
+        const pill = document.createElement('div');
+        pill.className = 'placed-pill';
+        pill.innerHTML = `<span>✓</span> <span>${item.name}</span>`;
+        slotContainer.appendChild(pill);
+
+        document.getElementById('count-' + targetCategory).textContent = `${GameState.m1Counts[targetCategory]}/2`;
+        document.getElementById('m1-progress').textContent = `${GameState.m1PlacedIds.size} / 8`;
+
+        showFeedback(`Tepat! ${item.name}: ${item.desc}`, true);
+
+        GameState.m1SelectedItemId = null;
+        updateCategoryHighlights();
+        document.getElementById('m1-guide-text').textContent = 'Bagus! Ketuk kartu perangkat berikutnya untuk melanjutkan.';
+
+        // Cek apakah Misi 1 selesai
+        if (GameState.m1PlacedIds.size === MISSION_1_ITEMS.length) {
+            setTimeout(() => {
+                showFeedback('Misi 1 Selesai! Meluncur ke Misi 2: Deteksi Fungsi Hardware...', true);
+                setTimeout(() => {
+                    initMission2();
+                    switchScreen('mission-2');
+                }, 1300);
+            }, 600);
+        }
+    } else {
+        // Jawaban Salah
+        const catNames = { input: 'INPUT', process: 'PROCESS', output: 'OUTPUT', storage: 'STORAGE' };
+        applyPenalty(`${item.name} bukan termasuk perangkat ${catNames[targetCategory]}!`);
+    }
+}
+
+/**
+ * ============================================================================
+ * MODUL 5: LOGIKA MISI 2 (DETEKSI FUNGSI HARDWARE)
+ * ============================================================================
+ */
+function initMission2() {
+    GameState.m2CaseIndex = 0;
+    GameState.m2Locked = false;
+    renderMission2Case();
+}
+
+function renderMission2Case() {
+    const data = MISSION_2_CASES[GameState.m2CaseIndex];
+    GameState.m2Locked = false;
+
+    document.getElementById('m2-progress').textContent = `${GameState.m2CaseIndex + 1} / ${MISSION_2_CASES.length}`;
+    document.getElementById('m2-case-badge').textContent = data.badge;
+    document.getElementById('m2-question-text').textContent = data.question;
+    document.getElementById('m2-hint-text').textContent = data.hint;
+
+    const container = document.getElementById('m2-options-container');
+    container.innerHTML = '';
+
+    const shuffledOpts = shuffleArray(data.options);
+    shuffledOpts.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hw-option-btn';
+        btn.innerHTML = `
+            ${SVG_ICONS[opt.icon]}
+            <div>
+                <strong>${opt.name}</strong>
+                <small>${opt.sub}</small>
+            </div>
+        `;
+
+        btn.addEventListener('click', () => handleMission2Answer(opt.id, btn));
+        container.appendChild(btn);
+    });
+}
+
+function handleMission2Answer(selectedId, btnEl) {
+    if (GameState.m2Locked) return;
+    const data = MISSION_2_CASES[GameState.m2CaseIndex];
+
+    if (selectedId === data.correctId) {
+        GameState.m2Locked = true;
+        btnEl.classList.add('correct-ans');
+        SoundFX.correct();
+        GameState.score += 200;
+        updateHUD();
+        showFeedback('Analisis Akurat! Komponen tepat sasaran (+200 Poin).', true);
+
+        setTimeout(() => {
+            GameState.m2CaseIndex++;
+            if (GameState.m2CaseIndex < MISSION_2_CASES.length) {
+                renderMission2Case();
+            } else {
+                showFeedback('Misi 2 Tuntas! Memasuki Misi Akhir: Siklus IPOS...', true);
+                setTimeout(() => {
+                    initMission3();
+                    switchScreen('mission-3');
+                }, 1200);
+            }
+        }, 1200);
+    } else {
+        btnEl.classList.add('wrong-ans');
+        setTimeout(() => btnEl.classList.remove('wrong-ans'), 500);
+        applyPenalty('Fungsi komponen kurang tepat untuk mengatasi kasus tersebut!');
+    }
+}
+
+/**
+ * ============================================================================
+ * MODUL 6: LOGIKA MISI 3 (MENGURUTKAN SIKLUS IPOS)
+ * ============================================================================
+ */
+function initMission3() {
+    GameState.m3ScenarioIndex = 0;
+    renderMission3Scenario();
+}
+
+function renderMission3Scenario() {
+    const scenario = MISSION_3_SCENARIOS[GameState.m3ScenarioIndex];
+    GameState.m3Slots = [null, null, null, null];
+
+    document.getElementById('m3-progress').textContent = `${GameState.m3ScenarioIndex + 1} / ${MISSION_3_SCENARIOS.length}`;
+    document.getElementById('m3-scenario-desc').textContent = scenario.title;
+
+    renderM3Slots();
+
+    const poolEl = document.getElementById('m3-pool');
+    poolEl.innerHTML = '';
+
+    const shuffledSteps = shuffleArray(scenario.steps);
+    shuffledSteps.forEach(step => {
+        const card = document.createElement('div');
+        card.className = 'seq-card';
+        card.id = 'seq-card-' + step.order;
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.innerHTML = `
+            ${SVG_ICONS[step.icon]}
+            <strong>${step.title}</strong>
+            <span>${step.desc}</span>
+        `;
+
+        card.addEventListener('click', () => assignStepToNextSlot(step));
+        poolEl.appendChild(card);
+    });
+}
+
+function renderM3Slots() {
+    const slotsContainer = document.getElementById('m3-slots');
+    slotsContainer.innerHTML = '';
+
+    const stageLabels = ['TAHAP 1: INPUT', 'TAHAP 2: PROCESS', 'TAHAP 3: OUTPUT', 'TAHAP 4: STORAGE'];
+
+    GameState.m3Slots.forEach((stepData, idx) => {
+        const slot = document.createElement('div');
+        slot.className = 'pipe-slot' + (stepData ? ' filled' : '');
+        slot.setAttribute('role', 'button');
+        slot.setAttribute('tabindex', '0');
+
+        if (stepData) {
+            slot.innerHTML = `
+                <span class="pipe-step-num">URUTAN #${idx + 1}</span>
+                ${SVG_ICONS[stepData.icon]}
+                <strong style="color: var(--accent-cyan); font-size: 0.95em; margin-top: 0.5cqh;">${stepData.title}</strong>
+                <small style="color: var(--text-muted); font-size: 0.78em; margin-top: 0.3cqh;">(Ketuk untuk lepas)</small>
+            `;
+            slot.addEventListener('click', () => removeStepFromSlot(idx));
+        } else {
+            slot.innerHTML = `
+                <span class="pipe-step-num">URUTAN #${idx + 1}</span>
+                <p style="color: var(--text-muted); font-weight: 700; font-size: 0.92em; margin-top: 1.5cqh;">
+                    Slot Kosong<br><span style="font-size: 0.82em; font-weight: 400;">(${stageLabels[idx]})</span>
+                </p>
+            `;
+        }
+
+        slotsContainer.appendChild(slot);
+    });
+}
+
+function assignStepToNextSlot(step) {
+    const emptyIdx = GameState.m3Slots.findIndex(s => s === null);
+    if (emptyIdx === -1) {
+        showFeedback('Semua slot urutan sudah terisi! Klik "Aktifkan Alur Data" untuk memeriksa.', false);
+        return;
+    }
+
+    SoundFX.click();
+    GameState.m3Slots[emptyIdx] = step;
+    const cardEl = document.getElementById('seq-card-' + step.order);
+    if (cardEl) cardEl.classList.add('used');
+    renderM3Slots();
+}
+
+function removeStepFromSlot(slotIndex) {
+    const step = GameState.m3Slots[slotIndex];
+    if (!step) return;
+
+    SoundFX.click();
+    GameState.m3Slots[slotIndex] = null;
+    const cardEl = document.getElementById('seq-card-' + step.order);
+    if (cardEl) cardEl.classList.remove('used');
+    renderM3Slots();
+}
+
+function verifyMission3Sequence() {
+    if (GameState.m3Slots.some(s => s === null)) {
+        showFeedback('Lengkapi keempat slot urutan terlebih dahulu sebelum aktivasi!', false);
+        return;
+    }
+
+    const isAllCorrect = GameState.m3Slots.every((step, index) => step.order === index + 1);
+
+    if (isAllCorrect) {
+        SoundFX.correct();
+        GameState.score += 400;
+        updateHUD();
+        showFeedback('Siklus IPOS Valid! Aliran data berjalan sempurna (+400 Poin).', true);
+
+        setTimeout(() => {
+            GameState.m3ScenarioIndex++;
+            if (GameState.m3ScenarioIndex < MISSION_3_SCENARIOS.length) {
+                renderMission3Scenario();
+            } else {
+                finishGame();
+            }
+        }, 1300);
+    } else {
+        applyPenalty('Urutan siklus IPOS belum tepat! Ingat alur: Input → Process → Output → Storage.');
+    }
+}
+
+/**
+ * ============================================================================
+ * MODUL 7: PENYELESAIAN GIM & PERHITUNGAN SKOR AKHIR
+ * ============================================================================
+ */
+function finishGame() {
+    SoundFX.victory();
+    const healthBonus = GameState.health * 4;
+    const totalFinalScore = GameState.score + healthBonus;
+
+    document.getElementById('result-final-score').textContent = totalFinalScore;
+    document.getElementById('result-health-bonus').textContent = `${GameState.health}% (+${healthBonus} Poin)`;
+
+    let rankText = 'PREDIKAT: TEKNISI SIBER PEMULA';
+    if (totalFinalScore >= 2600) {
+        rankText = 'PREDIKAT: ARSITEK SISTEM KOMPUTER ELIT 🏆';
+    } else if (totalFinalScore >= 2200) {
+        rankText = 'PREDIKAT: TEKNISI HARDWARE HANDAL ⭐';
+    }
+
+    document.getElementById('result-rank').textContent = rankText;
+    switchScreen('result');
+}
+
+function resetFullGame() {
+    SoundFX.click();
+    GameState.score = 0;
+    GameState.health = 100;
+    updateHUD();
+    switchScreen('intro');
+}
+
+/**
+ * ============================================================================
+ * MODUL 8: EVENT LISTENERS & INISIALISASI DOM
+ * ============================================================================
+ */
+document.addEventListener('DOMContentLoaded', () => {
+    // Tombol Toggle Audio
+    const btnSound = document.getElementById('btn-sound');
+    btnSound.addEventListener('click', () => {
+        const isOn = SoundFX.toggle();
+        btnSound.textContent = isOn ? '🔊' : '🔇';
+        btnSound.setAttribute('aria-label', isOn ? 'Suara Aktif' : 'Suara Nonaktif');
+        if (isOn) SoundFX.click();
+    });
+
+    // Navigasi Pembuka -> Instruksi -> Misi 1
+    document.getElementById('btn-to-instruction').addEventListener('click', () => {
+        SoundFX.click();
+        switchScreen('instruction');
+    });
+
+    document.getElementById('btn-start-m1').addEventListener('click', () => {
+        SoundFX.click();
+        initMission1();
+        switchScreen('mission-1');
+    });
+
+    // Event listener 4 Kotak Kategori Misi 1
+    document.querySelectorAll('.cat-box').forEach(box => {
+        box.addEventListener('click', () => {
+            const cat = box.getAttribute('data-cat');
+            handleCategoryClick(cat);
+        });
+    });
+
+    // Kontrol Misi 3
+    document.getElementById('btn-m3-reset').addEventListener('click', () => {
+        SoundFX.click();
+        renderMission3Scenario();
+    });
+
+    document.getElementById('btn-m3-verify').addEventListener('click', () => {
+        verifyMission3Sequence();
+    });
+
+    // Tombol Main Ulang di Layar Hasil Akhir
+    document.getElementById('btn-restart-game').addEventListener('click', () => {
+        resetFullGame();
+    });
+});
+</script>
+</body>
+</html>
